@@ -10,9 +10,9 @@ class GeminiService {
 
   async sendMessage(history: any[], message: string, attempt: number = 0): Promise<string> {
     try {
-      const apiKey = (process.env as any).API_KEY || '';
+      const apiKey = process.env.API_KEY || '';
       if (!apiKey) {
-        return "System Error: API Key is not configured. Please set API_KEY in your Vercel Environment Variables.";
+        return "System Error: API Key is not configured. Please set API_KEY in your Vercel Project Settings.";
       }
 
       const ai = new GoogleGenAI({ apiKey });
@@ -31,9 +31,8 @@ class GeminiService {
         },
       });
 
-      // Explicitly handle string conversion for TypeScript safety
       const outputText = response.text;
-      return typeof outputText === 'string' ? outputText : "I processed your request, but the output was empty. How can I help you differently?";
+      return typeof outputText === 'string' ? outputText : "Consultation processed. How else can I assist you?";
     } catch (error: any) {
       console.error(`Gemini API Error (Model: ${this.getModelName(attempt)}):`, error);
       
@@ -41,7 +40,7 @@ class GeminiService {
         return this.sendMessage(history, message, 1);
       }
       
-      return "I encountered a technical interruption. Please try rephrasing your inquiry or contact our support team directly.";
+      return "Technical interruption detected. Please try again or contact ShreeanshTech support.";
     }
   }
 

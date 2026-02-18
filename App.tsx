@@ -25,9 +25,9 @@ const App: React.FC = () => {
 
   const startVoiceSession = async () => {
     try {
-      const apiKey = (process.env as any).API_KEY || '';
+      const apiKey = process.env.API_KEY || '';
       if (!apiKey) {
-        alert('API Key missing. Please configure your environment variables.');
+        alert('API Key missing. Please configure your Vercel Environment Variables.');
         return;
       }
 
@@ -66,10 +66,10 @@ const App: React.FC = () => {
           },
           onmessage: async (message: any) => {
             if (message.serverContent?.inputTranscription) {
-              currentInputTranscription.current += (message.serverContent.inputTranscription.text ?? '');
+              currentInputTranscription.current += (message.serverContent.inputTranscription.text || '');
             }
             if (message.serverContent?.outputTranscription) {
-              currentOutputTranscription.current += (message.serverContent.outputTranscription.text ?? '');
+              currentOutputTranscription.current += (message.serverContent.outputTranscription.text || '');
             }
 
             const audioData = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
@@ -301,7 +301,7 @@ const App: React.FC = () => {
             <input 
               type="text"
               value={inputValue}
-              onChange={(e) => setInputValue(e.target.value ?? '')}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInputValue(e.target.value)}
               placeholder="Inquire with Pro AI..."
               className="flex-1 bg-slate-50 border-2 border-slate-200 rounded-[18px] px-6 py-4 text-[15px] focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-700 transition-all outline-none font-bold text-slate-900 placeholder:text-slate-500"
               disabled={isLoading}
