@@ -9,14 +9,13 @@ import { decodeBase64, decodeAudioData, createPcmBlob } from './utils/audioUtils
 
 const App: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [inputValue, setInputValue] = useState('');
-  const [isVoiceActive, setIsVoiceActive] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [inputValue, setInputValue] = useState<string>('');
+  const [isVoiceActive, setIsVoiceActive] = useState<boolean>(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   
-  // Transcription refs for Voice Mode
-  const currentInputTranscription = useRef('');
-  const currentOutputTranscription = useRef('');
+  const currentInputTranscription = useRef<string>('');
+  const currentOutputTranscription = useRef<string>('');
   
   const chatEndRef = useRef<HTMLDivElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -26,10 +25,18 @@ const App: React.FC = () => {
 
   const startVoiceSession = async () => {
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+      const apiKey = process.env.API_KEY || '';
+      if (!apiKey) {
+        alert('System Error: API Configuration missing.');
+        return;
+      }
+
+      const ai = new GoogleGenAI({ apiKey });
+      
       if (!audioContextRef.current) {
         audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
       }
+      
       const outCtx = audioContextRef.current;
       const inCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -50,22 +57,22 @@ const App: React.FC = () => {
             scriptProcessor.onaudioprocess = (e) => {
               const inputData = e.inputBuffer.getChannelData(0);
               const pcmBlob = createPcmBlob(inputData);
-              sessionPromise.then(session => session.sendRealtimeInput({ media: pcmBlob }));
+              sessionPromise.then(session => {
+                if (session) session.sendRealtimeInput({ media: pcmBlob });
+              });
             };
             source.connect(scriptProcessor);
             scriptProcessor.connect(inCtx.destination);
           },
           onmessage: async (message: any) => {
-            // Handle Transcriptions
             if (message.serverContent?.inputTranscription) {
-              currentInputTranscription.current += message.serverContent.inputTranscription.text;
+              currentInputTranscription.current += (message.serverContent.inputTranscription.text || '');
             }
             if (message.serverContent?.outputTranscription) {
-              currentOutputTranscription.current += message.serverContent.outputTranscription.text;
+              currentOutputTranscription.current += (message.serverContent.outputTranscription.text || '');
             }
 
-            // Handle Audio Data
-            const audioData = message.serverContent?.modelTurn?.parts[0]?.inlineData?.data;
+            const audioData = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
             if (audioData) {
               nextStartTimeRef.current = Math.max(nextStartTimeRef.current, outCtx.currentTime);
               const buffer = await decodeAudioData(decodeBase64(audioData), outCtx, 24000, 1);
@@ -78,22 +85,23 @@ const App: React.FC = () => {
               source.onended = () => sourcesRef.current.delete(source);
             }
 
-            // End of turn - Update UI Chat log with voice transcriptions
             if (message.serverContent?.turnComplete) {
               if (currentInputTranscription.current) {
+                const text = currentInputTranscription.current;
                 setMessages(prev => [...prev, {
                   id: `v-in-${Date.now()}`,
                   sender: Sender.USER,
-                  text: currentInputTranscription.current,
+                  text,
                   timestamp: new Date()
                 }]);
                 currentInputTranscription.current = '';
               }
               if (currentOutputTranscription.current) {
+                const text = currentOutputTranscription.current;
                 setMessages(prev => [...prev, {
                   id: `v-out-${Date.now()}`,
                   sender: Sender.AI,
-                  text: currentOutputTranscription.current,
+                  text,
                   timestamp: new Date()
                 }]);
                 currentOutputTranscription.current = '';
@@ -101,23 +109,30 @@ const App: React.FC = () => {
             }
 
             if (message.serverContent?.interrupted) {
-              sourcesRef.current.forEach(s => s.stop());
+              sourcesRef.current.forEach(s => {
+                try { s.stop(); } catch(e) {}
+              });
               sourcesRef.current.clear();
               nextStartTimeRef.current = 0;
             }
           },
           onclose: () => setIsVoiceActive(false),
+          onerror: () => setIsVoiceActive(false)
         }
       });
+
       sessionRef.current = await sessionPromise;
       setIsVoiceActive(true);
     } catch (err) {
-      alert('Microphone access is required for voice support. Please check your browser permissions.');
+      console.error('Voice Session Error:', err);
+      alert('Could not establish voice connection. Please check your microphone permissions.');
     }
   };
 
   const stopVoiceSession = () => {
-    if (sessionRef.current) sessionRef.current.close();
+    if (sessionRef.current) {
+      try { sessionRef.current.close(); } catch(e) {}
+    }
     setIsVoiceActive(false);
   };
 
@@ -137,7 +152,13 @@ const App: React.FC = () => {
         parts: [{ text: m.text }]
       }));
       const aiText = await geminiService.sendMessage(history, currentInput);
-      const aiMsg: Message = { id: (Date.now() + 1).toString(), sender: Sender.AI, text: aiText, timestamp: new Date(), isLeadSummary: aiText.includes('LEAD SUMMARY') };
+      const aiMsg: Message = { 
+        id: (Date.now() + 1).toString(), 
+        sender: Sender.AI, 
+        text: aiText, 
+        timestamp: new Date(), 
+        isLeadSummary: aiText.includes('LEAD SUMMARY') 
+      };
       setMessages(prev => [...prev, aiMsg]);
     } finally {
       setIsLoading(false);
@@ -150,7 +171,6 @@ const App: React.FC = () => {
 
   return (
     <div className="app-container">
-      {/* Header */}
       <header className="glass sticky top-0 z-30 px-6 py-5 flex items-center justify-between border-b-2 border-slate-200">
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 bg-indigo-700 rounded-[14px] flex items-center justify-center text-white shadow-xl active:scale-95 transition-transform cursor-pointer border-2 border-white/20">
@@ -175,7 +195,6 @@ const App: React.FC = () => {
         </button>
       </header>
 
-      {/* Chat Messages */}
       <div className="flex-1 overflow-y-auto px-5 py-8 custom-scrollbar bg-slate-50">
         {messages.length === 0 && (
           <div className="h-full flex flex-col items-center justify-center text-center p-8">
@@ -203,13 +222,19 @@ const App: React.FC = () => {
             </div>
 
             <div className="space-y-4 w-full max-w-[320px]">
-              <button onClick={() => setInputValue("Analyze our cybersecurity posture")} className="w-full text-sm font-bold py-4.5 px-6 bg-white border-2 border-slate-200 rounded-2xl text-slate-800 shadow-sm hover:border-indigo-600 hover:bg-indigo-50/50 transition-all text-left flex items-center justify-between group">
+              <button 
+                onClick={() => setInputValue("Analyze our cybersecurity posture")} 
+                className="w-full text-sm font-bold py-4.5 px-6 bg-white border-2 border-slate-200 rounded-2xl text-slate-800 shadow-sm hover:border-indigo-600 hover:bg-indigo-50/50 transition-all text-left flex items-center justify-between group"
+              >
                 <span className="flex items-center gap-3">
                   <i className="fas fa-shield-halved text-indigo-700"></i> Cyber Security Audit
                 </span>
                 <i className="fas fa-chevron-right text-slate-400 group-hover:text-indigo-700 transition-colors"></i>
               </button>
-              <button onClick={() => setInputValue("Discuss custom ERP solutions")} className="w-full text-sm font-bold py-4.5 px-6 bg-white border-2 border-slate-200 rounded-2xl text-slate-800 shadow-sm hover:border-indigo-600 hover:bg-indigo-50/50 transition-all text-left flex items-center justify-between group">
+              <button 
+                onClick={() => setInputValue("Discuss custom ERP solutions")} 
+                className="w-full text-sm font-bold py-4.5 px-6 bg-white border-2 border-slate-200 rounded-2xl text-slate-800 shadow-sm hover:border-indigo-600 hover:bg-indigo-50/50 transition-all text-left flex items-center justify-between group"
+              >
                 <span className="flex items-center gap-3">
                   <i className="fas fa-layer-group text-indigo-700"></i> Enterprise Solutioning
                 </span>
@@ -232,7 +257,6 @@ const App: React.FC = () => {
         <div ref={chatEndRef} />
       </div>
 
-      {/* Voice Overlay */}
       {isVoiceActive && (
         <div className="absolute inset-0 z-40 bg-indigo-950/98 backdrop-blur-xl flex flex-col items-center justify-center text-white p-10 animate-in fade-in zoom-in-95 duration-500">
           <div className="absolute top-8 flex items-center gap-2">
@@ -264,7 +288,6 @@ const App: React.FC = () => {
         </div>
       )}
 
-      {/* Input Console */}
       <footer className="bg-white border-t-2 border-slate-200 p-5 pb-10 shadow-[0_-10px_30px_rgba(0,0,0,0.05)]">
         <div className="flex items-center gap-4">
           <button 
@@ -295,7 +318,6 @@ const App: React.FC = () => {
         </div>
       </footer>
 
-      {/* Sidebar Drawer */}
       <div className={`fixed inset-0 z-50 transition-all duration-500 ${isSidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
         <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity" onClick={() => setIsSidebarOpen(false)} />
         <div className={`absolute right-0 top-0 bottom-0 w-[85%] max-w-sm bg-white shadow-2xl transition-transform duration-500 ease-out transform ${isSidebarOpen ? 'translate-x-0' : 'translate-x-full'}`}>
