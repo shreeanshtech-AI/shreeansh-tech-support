@@ -25,9 +25,9 @@ const App: React.FC = () => {
 
   const startVoiceSession = async () => {
     try {
-      const apiKey = process.env.API_KEY || '';
+      const apiKey = (process.env as any).API_KEY || '';
       if (!apiKey) {
-        alert('System Error: API Configuration missing.');
+        alert('API Key missing. Please configure your environment variables.');
         return;
       }
 
@@ -66,10 +66,10 @@ const App: React.FC = () => {
           },
           onmessage: async (message: any) => {
             if (message.serverContent?.inputTranscription) {
-              currentInputTranscription.current += (message.serverContent.inputTranscription.text || '');
+              currentInputTranscription.current += (message.serverContent.inputTranscription.text ?? '');
             }
             if (message.serverContent?.outputTranscription) {
-              currentOutputTranscription.current += (message.serverContent.outputTranscription.text || '');
+              currentOutputTranscription.current += (message.serverContent.outputTranscription.text ?? '');
             }
 
             const audioData = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
@@ -208,7 +208,7 @@ const App: React.FC = () => {
             </p>
             
             <button 
-              onClick={startVoiceSession}
+              onClick={() => { startVoiceSession().catch(console.error); }}
               className="w-full max-w-[320px] mb-6 py-5 bg-indigo-700 text-white rounded-[20px] font-black text-sm flex items-center justify-center gap-4 shadow-xl shadow-indigo-900/20 active:scale-95 transition-all border-b-4 border-indigo-900"
             >
               <i className="fas fa-microphone-lines text-lg"></i>
@@ -291,7 +291,7 @@ const App: React.FC = () => {
       <footer className="bg-white border-t-2 border-slate-200 p-5 pb-10 shadow-[0_-10px_30px_rgba(0,0,0,0.05)]">
         <div className="flex items-center gap-4">
           <button 
-            onClick={startVoiceSession}
+            onClick={() => { startVoiceSession().catch(console.error); }}
             className="w-14 h-14 rounded-[18px] bg-white border-2 border-slate-200 text-indigo-700 flex items-center justify-center flex-shrink-0 active:scale-90 transition-all hover:bg-indigo-50 hover:border-indigo-600 shadow-sm"
             aria-label="Start Voice Chat"
           >
@@ -301,7 +301,7 @@ const App: React.FC = () => {
             <input 
               type="text"
               value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
+              onChange={(e) => setInputValue(e.target.value ?? '')}
               placeholder="Inquire with Pro AI..."
               className="flex-1 bg-slate-50 border-2 border-slate-200 rounded-[18px] px-6 py-4 text-[15px] focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-700 transition-all outline-none font-bold text-slate-900 placeholder:text-slate-500"
               disabled={isLoading}
