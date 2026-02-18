@@ -1,0 +1,7 @@
+{
+  "name": "ShreeanshTech AI Consultant",
+  "description": "A professional AI-driven solutions consultant for ShreeanshTech, specializing in Cybersecurity, Software Development, AI Automation, and Web Solutions.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
