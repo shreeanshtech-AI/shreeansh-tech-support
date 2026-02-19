@@ -18,4 +18,5 @@ export interface ServiceInfo {
   description: string;
   icon: string;
   features: string[];
+  details?: string;
 }

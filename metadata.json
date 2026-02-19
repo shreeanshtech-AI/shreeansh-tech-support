@@ -1,6 +1,6 @@
 {
-  "name": "ShreeanshTech AI Consultant",
-  "description": "A professional AI-driven solutions consultant for ShreeanshTech, specializing in Cybersecurity, Software Development, AI Automation, and Web Solutions.",
+  "name": "ShreeanshTech Pro AI",
+  "description": "Professional AI Strategic Consultant for ShreeanshTech. Real-time voice and text intelligence for Cybersecurity, Software, and Automation solutions.",
   "requestFramePermissions": [
     "microphone"
   ]
